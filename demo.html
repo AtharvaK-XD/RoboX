@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuthentIfy - DigiLocker Tampering Detector</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0e0c; --surface: #1a1916; --border: #2e2c28; --accent: #d4a853; --accent2: #7ecba1;
+      --danger: #e05c5c; --text: #e8e4dc; --muted: #7a7570; --stamp-green: #4caf82; --stamp-red: #e05c5c;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; overflow-x: hidden; }
+    /* Nav */
+    nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 40px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(15,14,12,0.92); backdrop-filter: blur(12px); z-index: 100; }
+    .logo { font-family: 'DM Serif Display', serif; font-size: 1.5rem; color: var(--text); letter-spacing: -0.02em; }
+    .logo span { color: var(--accent); }
+    nav ul { display: flex; gap: 32px; list-style: none; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 0.85rem; font-weight: 400; letter-spacing: 0.04em; transition: color 0.2s; }
+    nav a:hover { color: var(--text); }
+    .nav-cta { background: var(--accent); color: #0f0e0c !important; padding: 8px 20px; border-radius: 4px; font-weight: 500 !important; font-size: 0.83rem !important; }
+    /* Hero */
+    .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; padding: 80px 40px 60px; max-width: 1100px; margin: 0 auto; }
+    .hero-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+    .hero-label::before { content: ''; display: inline-block; width: 20px; height: 1px; background: var(--accent); }
+    h1 { font-family: 'DM Serif Display', serif; font-size: clamp(2.2rem, 4vw, 3.2rem); line-height: 1.1; letter-spacing: -0.03em; margin-bottom: 24px; }
+    h1 em { font-style: italic; color: var(--accent); }
+    .hero-desc { color: var(--muted); line-height: 1.7; font-size: 0.95rem; max-width: 440px; margin-bottom: 36px; }
+    .hero-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .btn-primary, .btn-ghost { border: none; padding: 13px 28px; font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 0.9rem; border-radius: 4px; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: var(--accent); color: #0f0e0c; }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 12px 24px; font-size: 0.9rem; }
+    .btn-ghost:hover { border-color: var(--muted); }
+    .upload-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 32px; position: relative; overflow: hidden; margin-top: 20px; }
+    .upload-card::before { content: ''; position: absolute; top: -40px; right: -40px; width: 160px; height: 160px; background: radial-gradient(circle, rgba(212,168,83,0.12) 0%, transparent 70%); pointer-events: none; }
+    .upload-zone { border: 1.5px dashed var(--border); border-radius: 8px; padding: 36px 20px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; }
+    .upload-zone:hover { border-color: var(--accent); background: rgba(212,168,83,0.03); }
+    .upload-icon { width: 44px; height: 44px; margin: 0 auto 14px; background: rgba(212,168,83,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .upload-icon svg { stroke: var(--accent); width: 20px; height: 20px; }
+    .upload-zone strong { color: var(--text); font-size: 0.9rem; }
+    .upload-zone p { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+    .result-preview { margin-top: 20px; display: none; }
+    .result-preview.show { display: block; }
+    .score-bar-wrap { margin: 14px 0; }
+    .score-label { display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; }
+    .score-bar { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .score-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--stamp-green), #a8e6c0); transition: width 1.2s cubic-bezier(0.25,0.8,0.25,1); width: 0%; }
+    .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; letter-spacing: 0.06em; font-weight: 500; }
+    .badge-genuine { background: rgba(76,175,130,0.12); color: var(--stamp-green); border: 1px solid rgba(76,175,130,0.25); }
+    .badge-suspicious { background: rgba(224,92,92,0.12); color: var(--stamp-red); border: 1px solid rgba(224,92,92,0.25); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .dot-green { background: var(--stamp-green); }
+    .dot-red { background: var(--stamp-red); }
+    .reasons { margin-top: 14px; display: flex; flex-direction: column; gap: 7px; }
+    .reason-item { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+    .reason-icon { flex-shrink: 0; margin-top: 1px; font-size: 0.75rem; }
+    /* Sections */
+    .section { padding: 72px 40px; max-width: 1100px; margin: 0 auto; }
+    .section-tag { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 16px; }
+    h2 { font-family: 'DM Serif Display', serif; font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -0.025em; margin-bottom: 48px; }
+    .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .step-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 28px 24px; position: relative; }
+    .step-num { font-family: 'DM Serif Display', serif; font-size: 3rem; color: rgba(212,168,83,0.12); line-height: 1; margin-bottom: 16px; letter-spacing: -0.04em; }
+    .step-card h3 { font-size: 0.95rem; font-weight: 500; margin-bottom: 10px; color: var(--text); }
+    .step-card p { font-size: 0.83rem; color: var(--muted); line-height: 1.6; }
+    /* Tech Stack */
+    .tech-section { border-top: 1px solid var(--border); padding: 48px 40px; max-width: 1100px; margin: 0 auto; }
+    .tech-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .tech-pill { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 16px; font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .tech-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); }
+    /* Expected Impact - Fixed Alignment */
+    .impact-banner { background: linear-gradient(135deg, #1a1914 0%, #1e1c16 100%); border: 1px solid var(--border); border-radius: 12px; padding: 48px 40px; max-width: 1100px; margin: 0 auto 80px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+    .impact-banner h2 { margin-bottom: 16px; }
+    .impact-banner p { color: var(--muted); font-size: 0.9rem; line-height: 1.7; }
+    .stats-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .stat-card { padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: rgba(0,0,0,0.2); text-align: center; }
+    .stat-num { font-family: 'DM Serif Display', serif; font-size: 2rem; color: var(--accent); letter-spacing: -0.03em; }
+    .stat-label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    /* Footer */
+    footer { border-top: 1px solid var(--border); padding: 28px 40px; display: flex; justify-content: space-between; align-items: center; }
+    footer p { font-size: 0.8rem; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+    /* Animations */
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .hero { animation: fadeUp 0.7s ease both; }
+    .section { animation: fadeUp 0.7s ease both 0.15s both; }
+    .impact-banner { animation: fadeUp 0.7s ease both 0.25s both; }
+    /* Divider */
+    .divider { height: 1px; background: var(--border); max-width: 1100px; margin: 40px auto; }
+    /* Responsive */
+    input[type="file"] { display: none; }
+    @media (max-width: 768px) {
+      .hero, .impact-banner { grid-template-columns: 1fr; gap: 32px; padding: 40px 20px; }
+      .steps-grid { grid-template-columns: 1fr; }
+      .stats-col { grid-template-columns: 1fr; }
+      nav { padding: 16px 20px; }
+      .tech-grid { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <!-- NAV -->
+  <nav>
+    <div class="logo">Authen<span>tIfy</span></div>
+    <ul>
+      <li><a href="#how">How it Works</a></li>
+      <li><a href="#tech">Technology</a></li>
+      <li><a href="#impact">Impact</a></li>
+      <li><a href="#" class="nav-cta">Detect Now</a></li>
+    </ul>
+  </nav>
+  <!-- HERO -->
+  <div class="hero">
+    <div>
+      <div class="hero-label">DigiLocker Tampering Detector</div>
+      <h1>Detect <em>forged</em> documents instantly.</h1>
+      <p class="hero-desc">Fake government documents fuel fraud at scale. AuthentIfy combines metadata analysis, OCR-based text checks, and visual detection to verify any uploaded document—giving you a clear authenticity score in seconds.</p>
+      <div class="hero-actions">
+        <button class="btn-primary" onclick="triggerUpload()">Upload a Document</button>
+        <button class="btn-ghost">See How It Works</button>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" onchange="handleFile(this)">
+    </div>
+    <div class="upload-card">
+      <div class="upload-zone" onclick="triggerUpload()" id="dropZone">
+        <div class="upload-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="13" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <strong>Drop your document here</strong>
+        <p>PDF, JPG, PNG supported</p>
+      </div>
+      <div class="result-preview" id="resultPreview">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <span style="font-size: 0.82rem; color: var(--text);" id="fileName">document.pdf</span>
+          <span class="status-badge badge-genuine" id="statusBadge">
+            <span class="dot dot-green"></span>
+            <span id="statusText">GENUINE</span>
+          </span>
+        </div>
+        <div class="score-bar-wrap">
+          <div class="score-label">
+            <span>Authenticity Score</span>
+            <span id="scoreNum">—</span>
+          </div>
+          <div class="score-bar">
+            <div class="score-fill" id="scoreFill"></div>
+          </div>
+        </div>
+        <div class="reasons" id="reasonsList"></div>
+      </div>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <!-- HOW IT WORKS -->
+  <div class="section" id="how">
+    <div class="section-tag">Process</div>
+    <h2>Three layers of verification</h2>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">01</div>
+        <h3>Metadata Analysis</h3>
+        <p>Examines file creation timestamps, modification history, and embedded document properties to flag inconsistencies invisible to the naked eye.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">02</div>
+        <h3>OCR Text Extraction</h3>
+        <p>Tesseract OCR reads all text fields and cross-references them against known government document templates to detect alterations.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">03</div>
+        <h3>Visual Detection</h3>
+        <p>OpenCV and Pillow scan for pixel anomalies, cloning artifacts, compression inconsistencies, and seal distortions caused by image editing tools.</p>
+      </div>
+    </div>
+  </div>
+  <!-- TECH STACK -->
+  <div class="tech-section" id="tech">
+    <div class="section-tag">Tech Stack</div>
+    <div class="tech-grid">
+      <div class="tech-pill"><span class="tech-dot"></span>Python</div>
+      <div class="tech-pill"><span class="tech-dot"></span>Flask</div>
+      <div class="tech-pill"><span class="tech-dot"></span>React.js</div>
+      <div class="tech-pill"><span class="tech-dot"></span>PyMuPDF</div>
+      <div class="tech-pill"><span class="tech-dot"></span>Tesseract OCR</div>
+      <div class="tech-pill"><span class="tech-dot"></span>OpenCV</div>
+      <div class="tech-pill"><span class="tech-dot"></span>Pillow</div>
+    </div>
+  </div>
+  <!-- EXPECTED IMPACT -->
+  <div class="impact-banner" id="impact">
+    <div>
+      <div class="section-tag">Expected Impact</div>
+      <h2>Safer documents. Faster verification.</h2>
+      <p>AuthentIfy helps organizations and individuals detect fraudulent government documents without needing technical knowledge—reducing document fraud and building trust in digital records.</p>
+    </div>
+    <div class="stats-col">
+      <div class="stat-card">
+        <div class="stat-num">3</div>
+        <div class="stat-label">Detection methods combined</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">&lt;5s</div>
+        <div class="stat-label">Average analysis time</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">0</div>
+        <div class="stat-label">Technical knowledge required</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">10+</div>
+        <div class="stat-label">Document types supported</div>
+      </div>
+    </div>
+  </div>
+  <!-- FOOTER -->
+  <footer>
+    <div class="logo" style="font-size: 1.1rem;">Authen<span style="color: var(--accent);">tIfy</span></div>
+    <p>Built for DigiLocker Tampering Detection - Smart India Hackathon</p>
+  </footer>
+  <script>
+    function triggerUpload() {
+      document.getElementById('fileInput').click();
+    }
+    function handleFile(input) {
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      document.getElementById('fileName').textContent = file.name;
+      const preview = document.getElementById('resultPreview');
+      preview.classList.add('show');
+      // Simulate analysis
+      const isGenuine = Math.random() > 0.4;
+      const score = Math.floor(Math.random() * 71) + (isGenuine ? 30 : 0); // 30-100 genuine, 0-70 suspicious
+      const badge = document.getElementById('statusBadge');
+      const statusText = document.getElementById('statusText');
+      const fill = document.getElementById('scoreFill');
+      const scoreNum = document.getElementById('scoreNum');
+      const reasonsList = document.getElementById('reasonsList');
+      badge.className = `status-badge ${isGenuine ? 'badge-genuine' : 'badge-suspicious'}`;
+      badge.innerHTML = `<span class="dot ${isGenuine ? 'dot-green' : 'dot-red'}"></span><span>${isGenuine ? 'GENUINE' : 'SUSPICIOUS'}</span>`;
+      statusText.textContent = isGenuine ? 'GENUINE' : 'SUSPICIOUS';
+      setTimeout(() => {
+        fill.style.width = `${score}%`;
+        fill.style.background = isGenuine ? 'linear-gradient(90deg, var(--stamp-green), #a8e6c0)' : 'linear-gradient(90deg, var(--stamp-red), #f0a0a0)';
+        scoreNum.textContent = `${score}%`;
+      }, 500);
+      const genuineReasons = [
+        { icon: '✓', text: 'Metadata timestamps are consistent' },
+        { icon: '✓', text: 'No pixel-level anomalies detected' },
+        { icon: '✓', text: 'OCR text matches document template' }
+      ];
+      const suspiciousReasons = [
+        { icon: '✗', text: 'Metadata modification date mismatch' },
+        { icon: '✗', text: 'Cloning artifacts found near seal area' },
+        { icon: '✗', text: 'Font inconsistency in header region' }
+      ];
+      const reasons = isGenuine ? genuineReasons : suspiciousReasons;
+      reasonsList.innerHTML = reasons.map(r => 
+        `<div class="reason-item">
+          <span class="reason-icon" style="color: ${isGenuine ? 'var(--stamp-green)' : 'var(--stamp-red)'}">${r.icon}</span>
+          <span>${r.text}</span>
+        </div>`
+      ).join('');
+    }
+  </script>
+</body>
+</html>
